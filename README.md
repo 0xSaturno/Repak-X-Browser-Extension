@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.3-blue" alt="Version">
+  <img src="https://img.shields.io/badge/version-1.0.4-blue" alt="Version">
   <img src="https://img.shields.io/badge/chrome-supported-green" alt="Chrome">
   <img src="https://img.shields.io/badge/firefox-supported-orange" alt="Firefox">
 </p>

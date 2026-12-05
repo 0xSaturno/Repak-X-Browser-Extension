@@ -60,6 +60,7 @@
         return new Promise((resolve) => {
             let attempts = 0;
             const maxAttempts = 100; // 10 seconds max wait
+            let clickedAt = 0; // attempt at which the download button was clicked
 
             const checkForButton = () => {
                 attempts++;
@@ -89,20 +90,35 @@
                     return;
                 }
 
-                // Free user flow — look for "Slow download" button
                 const allButtons = getAllButtons();
+                const textOf = b => b.textContent?.toLowerCase().trim() || '';
 
-                for (const btn of allButtons) {
-                    const text = btn.textContent?.toLowerCase().trim() || '';
+                // Files >500MB: "Slow download" opens a Standard/Resumable picker; Standard is a normal browser download
+                const standardBtn = allButtons.find(b => textOf(b) === 'standard download');
+                if (standardBtn) {
+                    console.log('[Repak X] ✓ Found Standard download button');
+                    standardBtn.click();
+                    resolve(true);
+                    return;
+                }
 
-                    if (text.includes('slow download') || (text.includes('slow') && text.includes('download'))) {
-                        console.log('[Repak X] ✓ Found Slow download button');
+                if (clickedAt) {
+                    // Picker didn't show up within ~3s: the download started directly
+                    if (attempts - clickedAt > 30) {
+                        resolve(true);
+                        return;
+                    }
+                } else {
+                    // Premium (new UI): "Start download"; free: "Slow download"
+                    const btn = allButtons.find(b => textOf(b) === 'start download')
+                        || allButtons.find(b => textOf(b).includes('slow') && textOf(b).includes('download'));
+                    if (btn) {
+                        console.log('[Repak X] ✓ Found download button:', textOf(btn));
+                        clickedAt = attempts;
                         setTimeout(() => {
                             btn.click();
                             console.log('[Repak X] ✓ Clicked!');
                         }, 500);
-                        resolve(true);
-                        return;
                     }
                 }
 
@@ -223,11 +239,13 @@
 
             // Try to find file name from attribute
             let fileName = 'mod';
+            let downloadUrl = null;
             try {
                 const fileData = JSON.parse(modal.getAttribute('file'));
                 if (fileData && fileData.name) {
                     fileName = fileData.name;
                 }
+                downloadUrl = fileData?.downloadUrl || null;
             } catch (e) {
                 console.error('[Repak X] Error parsing mod-download-modal file attribute', e);
             }
@@ -250,6 +268,12 @@
             
             if (foundManual) {
                 manualBtn = foundManual;
+            }
+
+            // Mods with requirements: "Manual download" only opens a requirements popup;
+            // its real link is the file's downloadUrl, so go there directly
+            if (downloadUrl) {
+                manualBtn = { click: () => { window.location.href = downloadUrl; } };
             }
 
             // Create and inject our button
